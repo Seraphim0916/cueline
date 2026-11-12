@@ -2,17 +2,9 @@
 
 ## Unreleased
 
-### Fixed
+## 0.7.9 - 2026-11-12
 
-- The Claude Desktop lane runner validates `maxUnclaimedTimeoutRetries` before any callback: it must be a non-negative safe integer, otherwise the run stops with `INVALID_RETRY_LIMIT` before a run is created or a browser is opened. Previously `Infinity` retried unclaimed bridge timeouts without end, `NaN` silently disabled retries, and negative or fractional values changed the retry count without an error (C2-B447).
-
-### Tests
-
-- Lane runner retry limit: every invalid value is rejected for both start and resume before any callback, and the retry loop is bounded by the test itself so a runaway runner fails instead of hanging (C2-B447, R168). Regression tests for start failure and progress-record failure keeping the original error (C2-B448, B449).
-
-## 0.7.9 - 2026-11-09
-
-Maintenance release: 28 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
+Maintenance release: 29 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
 
 ### Fixed
 
@@ -21,10 +13,12 @@ Maintenance release: 28 fixes and 65 test commits from the C2 review rounds sinc
 - Concurrency and state: writes to the same bridge path are queued across instances; a lane-lock read error propagates instead of being read as a free lane; ending an MCP lease waits for its own in-flight start and close refuses new starts; concurrent lease starts for one job keep a single instance; registry lookups return copies; the sweep leaves runs with live workers untouched; atomic writes clean up only temp files they created.
 - Browser and page handling: the selected tab's URL is re-verified after load; action refs are never taken from quoted attribute text; accessibility disabled detection and escapes are corrected; an explicit `ok:false` paste result is reported as `IAB_PASTE_FAILED`.
 - Output: error, handoff and archive truncation keeps whole characters (surrogate-safe); run diffs keep `null`; status keeps nested fields and timeline progress; handoff renders bounded delivery and blocker text; the Bearer audit is case-insensitive.
+- The Claude Desktop lane runner validates `maxUnclaimedTimeoutRetries` before any callback: it must be a non-negative safe integer, otherwise the run stops with `INVALID_RETRY_LIMIT` before a run is created or a browser is opened. Previously `Infinity` retried unclaimed bridge timeouts without end, `NaN` silently disabled retries, and negative or fractional values changed the retry count without an error (C2-B447).
 
 ### Tests
 
 - 65 test commits lock the fixes above and cover the least-covered unit modules, lane retry and record-failure paths, bridge and host-mailbox races, skill-link install and uninstall failures, process liveness on Linux, and process-tree cleanup. `npm test` and `test:unit` now also run `test/unit/*.test.mjs`.
+- Lane runner retry limit: every invalid value is rejected for both start and resume before any callback, and the retry loop is bounded by the test itself so a runaway runner fails instead of hanging (C2-B447, R168). Regression tests for start failure and progress-record failure keeping the original error (C2-B448, B449).
 
 ### Docs, CI and dependencies
 
