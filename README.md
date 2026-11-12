@@ -30,7 +30,7 @@ That behavior matters because ChatGPT has no local tools. The controller only re
 
 ## Latest release: 0.7.9
 
-- Maintenance release with 29 fixes from the review rounds since 0.7.8: malformed input (sparse arrays, NUL in router argv, oversized or unterminated control envelopes) is rejected with named errors, and waits never sleep past their deadline.
+- Maintenance release with 30 fixes from the review rounds since 0.7.8: malformed input (sparse arrays, NUL in router argv, oversized or unterminated control envelopes) is rejected with named errors, and waits never sleep past their deadline.
 - Bridge and lane state is safer under concurrency: same-path bridge writes are queued, lane-lock read errors propagate, and the sweep leaves runs with live workers untouched. No new features and no JSON Schema changes.
 
 Read the [0.7.9 changelog](CHANGELOG.md#079---2026-11-12).

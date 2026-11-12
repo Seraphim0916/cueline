@@ -4,7 +4,7 @@
 
 ## 0.7.9 - 2026-11-12
 
-Maintenance release: 29 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
+Maintenance release: 30 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
 
 ### Fixed
 
@@ -14,6 +14,7 @@ Maintenance release: 29 fixes and 65 test commits from the C2 review rounds sinc
 - Browser and page handling: the selected tab's URL is re-verified after load; action refs are never taken from quoted attribute text; accessibility disabled detection and escapes are corrected; an explicit `ok:false` paste result is reported as `IAB_PASTE_FAILED`.
 - Output: error, handoff and archive truncation keeps whole characters (surrogate-safe); run diffs keep `null`; status keeps nested fields and timeline progress; handoff renders bounded delivery and blocker text; the Bearer audit is case-insensitive.
 - The Claude Desktop lane runner validates `maxUnclaimedTimeoutRetries` before any callback: it must be a non-negative safe integer, otherwise the run stops with `INVALID_RETRY_LIMIT` before a run is created or a browser is opened. Previously `Infinity` retried unclaimed bridge timeouts without end, `NaN` silently disabled retries, and negative or fractional values changed the retry count without an error (C2-B447).
+- The Claude Desktop lane finds the zh-TW ChatGPT composer again: its accessible name is now `問問 ChatGPT`, which was missing from the composer name list, so the run stopped with `COMPOSER_MISSING` before anything was sent. Names are still matched exactly, so a search box or a second textbox that merely mentions ChatGPT is never taken as the composer.
 
 ### Tests
 

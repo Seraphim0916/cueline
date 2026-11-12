@@ -47,6 +47,36 @@ test("the composer resolves through the shared selector constants", () => {
   assert.equal(matched[0]!.ref, "ref_6");
 });
 
+/** zh-TW composer name reported from a live ChatGPT page on 2026-11-12 (COMPOSER_MISSING run). */
+const ZH_TW_TREE = `link "略過內容" [ref_1] href="#main"
+button "新增檔案及更多" [ref_2] type="button"
+textbox "問問 ChatGPT" [ref_3]
+button "開始聽寫" [ref_4] type="button"`;
+
+test("the zh-TW composer name resolves through the shared selector constants", () => {
+  const nodes = parseAccessibilityTree(ZH_TW_TREE);
+  const matched = COMPOSER_TEXTBOX_NAMES.flatMap((name) =>
+    findNodesByRole(nodes, "textbox", name),
+  );
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0]!.ref, "ref_3");
+});
+
+test("two textboxes with a listed composer name are not a unique composer", () => {
+  const nodes = parseAccessibilityTree(
+    `textbox "問問 ChatGPT" [ref_1]\ntextbox "問問 ChatGPT" [ref_2]\ntextbox "搜尋對話" [ref_3]`,
+  );
+  for (const name of COMPOSER_TEXTBOX_NAMES) {
+    assert.notEqual(findNodesByRole(nodes, "textbox", name).length, 1, name);
+  }
+});
+
+test("a textbox that only mentions ChatGPT is not taken as the composer", () => {
+  const nodes = parseAccessibilityTree(`textbox "搜尋 ChatGPT 對話" [ref_1]\ntextbox "Ask ChatGPT about this page" [ref_2]`);
+  const matched = COMPOSER_TEXTBOX_NAMES.flatMap((name) => findNodesByRole(nodes, "textbox", name));
+  assert.deepEqual(matched, []);
+});
+
 test("name matching collapses whitespace and ignores case", () => {
   const nodes = parseAccessibilityTree(CAPTURED_TREE);
   assert.equal(findNodesByRole(nodes, "BUTTON", "  start   dictation ")[0]?.ref, "ref_8");

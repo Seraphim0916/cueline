@@ -10,6 +10,7 @@ import type {
 } from "../../src/browser/claude-desktop/agent-tools.js";
 import { createClaudeDesktopIabBrowser } from "../../src/browser/claude-desktop/iab-shim.js";
 import { CueLineError } from "../../src/core/errors.js";
+import { COMPOSER_TEXTBOX_NAMES } from "../../src/browser/codex-iab/selectors.js";
 
 const TAB: ClaudeAgentTabInfo = {
   tabId: "tab-1",
@@ -262,6 +263,26 @@ test("a role locator resolves a handle and acts on it", async () => {
 
   assert.ok(calls.includes("clickRef:ref_6"));
   assert.ok(calls.includes("clickRef:ref_7"));
+});
+
+async function composerCounts(interactiveTree: string): Promise<number[]> {
+  const { tab } = await selectedTab({ interactiveTree });
+  const counts: number[] = [];
+  for (const name of COMPOSER_TEXTBOX_NAMES) {
+    counts.push(await tab.playwright.getByRole("textbox", { name }).count());
+  }
+  return counts;
+}
+
+test("the zh-TW composer name is found exactly once through the shim", async () => {
+  const counts = await composerCounts(`textbox "問問 ChatGPT" [ref_3]\nbutton "開始聽寫" [ref_4] type="button"`);
+  assert.equal(counts.filter((count) => count === 1).length, 1);
+  assert.equal(counts[COMPOSER_TEXTBOX_NAMES.indexOf("問問 ChatGPT")], 1);
+});
+
+test("two composers with the same listed name never count as one", async () => {
+  const counts = await composerCounts(`textbox "問問 ChatGPT" [ref_1]\ntextbox "問問 ChatGPT" [ref_2]`);
+  assert.ok(counts.every((count) => count !== 1));
 });
 
 test("filling the composer focuses it, then delivers a paste event", async () => {

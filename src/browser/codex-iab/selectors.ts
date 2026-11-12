@@ -4,6 +4,7 @@ export const COMPOSER_TEXTBOX_NAMES = [
   "與 ChatGPT 對話",
   "傳訊息給 ChatGPT",
   "和 ChatGPT 聊天",
+  "問問 ChatGPT",
 ] as const;
 
 export const SEND_BUTTON_NAMES = [
