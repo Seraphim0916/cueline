@@ -70,7 +70,7 @@ Process 模式必須同時指定 `executor: "process"` 與 `allowProcessExecutio
 
 ## 主控端必須是 Pro 模型
 
-除非輸入框的模型選單顯示 `Pro`，否則 CueLine 拒絕送出。對話若停在別的模型，CueLine 會先把輸入框切成 `Pro`——這是它唯一被允許做的模型切換。在一次已驗證的實機執行中，它把 Instant 切成 Pro，回應回來的是 `gpt-5-6-pro`。
+除非輸入框的模型選單顯示 `Pro`，否則 CueLine 拒絕送出。怎麼到 `Pro` 要看 ChatGPT 的介面。舊的模型選單上，CueLine 會先把輸入框切成 `Pro`——這是它唯一被允許做的模型切換；在一次已驗證的實機執行中，它把 Instant 切成 Pro，回應回來的是 `gpt-5-6-pro`。新介面把 Pro 放在「推理強度」滑桿的最右一段，CueLine 不會拖動滑桿：操作者要在執行前自己拖到 `Pro`；其他任何值（包括只是以 Pro 開頭的名稱）都會在輸入或送出之前以 `PRO_MODEL_UNAVAILABLE` 明確失敗。
 
 選了不等於證明了。每次回應之後，CueLine 會讀取該則已完成助理訊息的模型 slug，並要求它是 Pro 的 slug；送出與回覆之間若被降級，會被抓出來，而不是被信任。失敗會以 `MODEL_SELECTOR_MISSING`、`PRO_MODEL_UNAVAILABLE`、`PRO_MODEL_SELECTION_FAILED` 或 `PRO_MODEL_MISMATCH` 浮現——絕不會變成一個被接受的答案。
 
@@ -150,7 +150,7 @@ cueline doctor
 接著，在 Codex 裡：
 
 1. 用 Codex 的內建瀏覽器開啟 `https://chatgpt.com` 並登入。
-2. 讓你要當主控的那個對話保持選取狀態——該頁面就是主控端。若沒有已選取的分頁、且同時有多個相符的 ChatGPT 分頁，CueLine 會回傳 `IAB_CHATGPT_TAB_AMBIGUOUS`，而不是擅自挑第一個。它的輸入框必須停在 `Pro` 模型；若不是，CueLine 會替你選成 `Pro`，否則就拒絕送出。
+2. 讓你要當主控的那個對話保持選取狀態——該頁面就是主控端。若沒有已選取的分頁、且同時有多個相符的 ChatGPT 分頁，CueLine 會回傳 `IAB_CHATGPT_TAB_AMBIGUOUS`，而不是擅自挑第一個。它的輸入框必須停在 `Pro`：舊的模型選單上，CueLine 會替你選成 `Pro`；新的「推理強度」滑桿要你先自己拖到 `Pro`。不是 `Pro` 就拒絕送出。
 3. 請 Codex 用 CueLine 處理這件事：*「用 CueLine，讓那個開著的 ChatGPT Pro 對話來指揮這項任務。」*
 4. 留著回傳的 `runId`。中斷的執行要續跑，就靠它。
 
@@ -377,7 +377,7 @@ npm pack --dry-run
 
 ## 0.7.9 的已知限制
 
-只支援文字控制命令。一次執行只對應一個對話。選成 `Pro` 是 CueLine 唯一會做的模型切換。支援 ChatGPT 自動把長文字轉成附件，但不支援主動上傳檔案、圖片、Deep Research、Projects 或 Apps。Caller `work` 必須經過明確 claim/start；長工作需要 executor heartbeat 與 executor 回報的已完成進度 checkpoint，CueLine 不會把 LLM 文字當成進度。process 執行則要雙重明確授權。任何模糊送出或已啟動工作都不會被自動重試。macOS 是主要桌面目標、Linux 是 CI 目標；Windows 未驗證。adapter 依賴目前的 ChatGPT 網頁 UI，UI 改版會被明確浮現，絕不變成捏造的答案。
+只支援文字控制命令。一次執行只對應一個對話。選成 `Pro` 是 CueLine 唯一會做的模型切換，而且只在舊的模型選單上做；它從不拖動推理強度滑桿。新的推理強度介面目前只支援繁體中文（zh-TW），這是唯一取得頁面證據的語系；該介面的其他語系會以 `MODEL_SELECTOR_MISSING` 拒絕，不會送出。支援 ChatGPT 自動把長文字轉成附件，但不支援主動上傳檔案、圖片、Deep Research、Projects 或 Apps。Caller `work` 必須經過明確 claim/start；長工作需要 executor heartbeat 與 executor 回報的已完成進度 checkpoint，CueLine 不會把 LLM 文字當成進度。process 執行則要雙重明確授權。任何模糊送出或已啟動工作都不會被自動重試。macOS 是主要桌面目標、Linux 是 CI 目標；Windows 未驗證。adapter 依賴目前的 ChatGPT 網頁 UI，UI 改版會被明確浮現，絕不變成捏造的答案。
 
 完整矩陣見 [compatibility](docs/compatibility.md)。
 

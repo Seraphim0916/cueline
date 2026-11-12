@@ -15,8 +15,13 @@ Maintenance release: 32 fixes and 65 test commits from the C2 review rounds sinc
 - Output: error, handoff and archive truncation keeps whole characters (surrogate-safe); run diffs keep `null`; status keeps nested fields and timeline progress; handoff renders bounded delivery and blocker text; the Bearer audit is case-insensitive.
 - The Claude Desktop lane runner validates `maxUnclaimedTimeoutRetries` before any callback: it must be a non-negative safe integer, otherwise the run stops with `INVALID_RETRY_LIMIT` before a run is created or a browser is opened. Previously `Infinity` retried unclaimed bridge timeouts without end, `NaN` silently disabled retries, and negative or fractional values changed the retry count without an error (C2-B447).
 - The Claude Desktop lane finds the zh-TW ChatGPT composer again: its accessible name is now `問問 ChatGPT`, which was missing from the composer name list, so the run stopped with `COMPOSER_MISSING` before anything was sent. Names are still matched exactly, so a search box or a second textbox that merely mentions ChatGPT is never taken as the composer.
-- Pro is read again on ChatGPT's reasoning-effort button, whose accessible name (`選取 ChatGPT 模型`) only says what it does: the step shown in its visible text is the label, and only an exact `Pro` counts. A lower step (for example `中`) stops the turn with `PRO_MODEL_UNAVAILABLE` naming that step and asking the operator to drag the slider to the far right; CueLine never drags it. The legacy model pill and its automatic Pro selection are unchanged.
-- The zh-TW send button `傳送` is recognised by exact name, tried after the longer localized names.
+- Pro is read again on ChatGPT's reasoning-effort button, whose accessible name (`選取 ChatGPT 模型`) only says what it does: the step shown in its visible text is the label, and only a step of exactly `Pro` counts — `Pro Standard`, `Pro Extended`, `pro` or a step that happens to share a legacy model name are refused, and diagnostics show such a step with its `推理強度` heading so it cannot pass as Pro. A lower step (for example `中`) stops the turn with `PRO_MODEL_UNAVAILABLE` naming that step and asking the operator to drag the slider to the far right; CueLine never drags it. The legacy model pill and its automatic Pro selection are unchanged.
+- The zh-TW send button `傳送` is recognised by exact name, tried after the longer localized names. The Codex lane now asks for whole-name matches when it looks up the send button; its native lookup matches by substring otherwise, so `傳送` could have resolved to a button such as `已傳送訊息`.
+
+### Known limitations
+
+- The reasoning-effort interface is supported only in Traditional Chinese (zh-TW), the only locale with captured page evidence. That interface in other locales stops with `MODEL_SELECTOR_MISSING` before sending.
+- On that interface CueLine never moves the slider; the operator sets it to `Pro` before the run.
 
 ### Tests
 

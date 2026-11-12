@@ -70,7 +70,7 @@ Process 模式必须同时指定 `executor: "process"` 与 `allowProcessExecutio
 
 ## 控制器必须是 Pro 模型
 
-除非输入框的模型选择器显示 `Pro`，否则 CueLine 拒绝发送。会话若停在别的模型，CueLine 会先把输入框切换到 `Pro`——这是它唯一被允许做的模型切换。在一次已验证的实机运行中，它把 Instant 切换为 Pro，返回的响应是 `gpt-5-6-pro`。
+除非输入框的模型选择器显示 `Pro`，否则 CueLine 拒绝发送。如何到达 `Pro` 取决于 ChatGPT 的界面。在旧的模型选择器上，CueLine 会先把输入框切换到 `Pro`——这是它唯一被允许做的模型切换；在一次已验证的实机运行中，它把 Instant 切换为 Pro，返回的响应是 `gpt-5-6-pro`。新界面把 Pro 放在“推理强度”滑块的最右一档，CueLine 不会拖动滑块：操作者需要在运行前自己拖到 `Pro`；其他任何值（包括仅以 Pro 开头的名称）都会在输入或发送之前以 `PRO_MODEL_UNAVAILABLE` 明确失败。
 
 选中不等于证明。每次响应之后，CueLine 会读取该条已完成助手消息的模型 slug，并要求它是 Pro 的 slug；发送与回复之间若发生降级，会被抓出来，而不是被信任。失败会以 `MODEL_SELECTOR_MISSING`、`PRO_MODEL_UNAVAILABLE`、`PRO_MODEL_SELECTION_FAILED` 或 `PRO_MODEL_MISMATCH` 暴露出来——绝不会变成一个被接受的答案。
 
@@ -150,7 +150,7 @@ cueline doctor
 然后，在 Codex 中：
 
 1. 使用 Codex 的内置浏览器打开 `https://chatgpt.com` 并登录。
-2. 保持你希望作为控制器的对话处于选中状态——该页面就是控制器。如果没有选中的标签页且存在多个匹配的 ChatGPT 标签页，CueLine 会返回 `IAB_CHATGPT_TAB_AMBIGUOUS`，而不是任选第一个。composer 必须位于 `Pro` 模型；如果不是，CueLine 会先为你选择 `Pro`，否则拒绝发送。
+2. 保持你希望作为控制器的对话处于选中状态——该页面就是控制器。如果没有选中的标签页且存在多个匹配的 ChatGPT 标签页，CueLine 会返回 `IAB_CHATGPT_TAB_AMBIGUOUS`，而不是任选第一个。composer 必须位于 `Pro`：在旧的模型选择器上，CueLine 会为你选择 `Pro`；新的“推理强度”滑块需要你先自己拖到 `Pro`。不是 `Pro` 就拒绝发送。
 3. 请 Codex 使用 CueLine 处理任务：*“使用 CueLine，让打开的 ChatGPT Pro 会话指挥这项任务。”*
 4. 保留返回的 `runId`。中断的运行通过它恢复。
 
@@ -350,7 +350,7 @@ npm pack --dry-run
 
 ## 0.7.9 的已知限制
 
-仅支持文本控制命令。一次运行只对应一个会话。选成 `Pro` 是 CueLine 唯一会做的模型切换。支持 ChatGPT 自动将长文本转为附件，但不支持主动文件上传、图片、Deep Research、Projects 或 Apps。Caller `work` 必须显式 claim/start，长工作需要 heartbeat；process 执行必须双重授权。模糊发送和已启动工作都不会被自动重试。macOS 是主要桌面目标、Linux 是 CI 目标；Windows 未验证。adapter 依赖当前 ChatGPT 网页 UI，UI 改版会被显式暴露，绝不会变成捏造的答案。
+仅支持文本控制命令。一次运行只对应一个会话。选成 `Pro` 是 CueLine 唯一会做的模型切换，而且只在旧的模型选择器上进行；它从不拖动推理强度滑块。新的推理强度界面目前只支持繁体中文（zh-TW），这是唯一取得页面证据的语言；该界面的其他语言会以 `MODEL_SELECTOR_MISSING` 拒绝，不会发送。支持 ChatGPT 自动将长文本转为附件，但不支持主动文件上传、图片、Deep Research、Projects 或 Apps。Caller `work` 必须显式 claim/start，长工作需要 heartbeat；process 执行必须双重授权。模糊发送和已启动工作都不会被自动重试。macOS 是主要桌面目标、Linux 是 CI 目标；Windows 未验证。adapter 依赖当前 ChatGPT 网页 UI，UI 改版会被显式暴露，绝不会变成捏造的答案。
 
 完整矩阵见 [compatibility](docs/compatibility.md)。
 

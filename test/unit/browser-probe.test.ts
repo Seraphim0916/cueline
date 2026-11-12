@@ -593,7 +593,10 @@ test("page probe recognizes an attachment and ignores a hidden residual Stop but
     model.innerText = model.textContent = "推理強度\nPro";
     assert.equal((await readPageProbeState(tab)).selectedModelLabel, "Pro");
     model.innerText = model.textContent = "推理強度 | 中";
-    assert.equal((await readPageProbeState(tab)).selectedModelLabel, "中");
+    assert.equal((await readPageProbeState(tab)).selectedModelLabel, "推理強度 中");
+    // Only exactly "Pro" counts on the effort slider; other values keep the heading.
+    model.innerText = model.textContent = "推理強度\nPro Standard";
+    assert.equal((await readPageProbeState(tab)).selectedModelLabel, "推理強度 Pro Standard");
     model.innerText = model.textContent = "推理強度";
     assert.equal((await readPageProbeState(tab)).selectedModelLabel, null);
   } finally {

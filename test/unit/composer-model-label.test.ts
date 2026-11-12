@@ -7,7 +7,10 @@ import {
 } from "../../src/browser/claude-desktop/a11y-tree.js";
 import {
   MODEL_PICKER_SELECTOR,
+  composerModelLabelText,
+  findSendButtonLocator,
   readComposerModelLabelInPage,
+  type ComposerModelReading,
 } from "../../src/browser/codex-iab/chatgpt-client.js";
 import { SEND_BUTTON_NAMES } from "../../src/browser/codex-iab/selectors.js";
 
@@ -21,6 +24,10 @@ interface FakeButton {
 const EFFORT_BUTTON_LABEL = "選取 ChatGPT 模型";
 
 function labelOn(buttons: FakeButton[]): string | null {
+  return readingOn(buttons)?.label ?? null;
+}
+
+function readingOn(buttons: FakeButton[]): ComposerModelReading | null {
   const elements = buttons.map((button) => ({
     hidden: button.hidden === true,
     innerText: button.innerText,
@@ -77,6 +84,24 @@ test("the picker selector keeps the legacy pill and adds the evidenced effort bu
 test("the effort button reads Pro from its visible value, not its accessible name", () => {
   assert.equal(labelOn([{ innerText: "推理強度\nPro", ariaLabel: EFFORT_BUTTON_LABEL }]), "Pro");
   assert.equal(labelOn([{ innerText: "推理強度 | Pro", ariaLabel: EFFORT_BUTTON_LABEL }]), "Pro");
+});
+
+test("readings say whether the value came from the effort button", () => {
+  assert.deepEqual(readingOn([{ innerText: "推理強度\nPro", ariaLabel: EFFORT_BUTTON_LABEL }]), {
+    label: "Pro",
+    effort: true,
+  });
+  assert.deepEqual(readingOn([{ innerText: "Pro", ariaLabel: "Pro" }]), { label: "Pro", effort: false });
+});
+
+test("only an effort value of exactly Pro keeps the bare Pro text", () => {
+  assert.equal(composerModelLabelText({ label: "Pro", effort: true }), "Pro");
+  assert.equal(composerModelLabelText({ label: "Pro Standard", effort: true }), "推理強度 Pro Standard");
+  assert.equal(composerModelLabelText({ label: "pro", effort: true }), "推理強度 pro");
+  assert.equal(composerModelLabelText({ label: "中", effort: true }), "推理強度 中");
+  // The legacy picker keeps its accepted names unchanged.
+  assert.equal(composerModelLabelText({ label: "Pro Standard", effort: false }), "Pro Standard");
+  assert.equal(composerModelLabelText(null), null);
 });
 
 test("a lower effort step is reported by name and is never Pro", () => {
@@ -140,4 +165,46 @@ test("a button that only contains 傳送 is not taken as the send button", () =>
 
 test("the longer localized send names are tried before 傳送", () => {
   assert.equal(SEND_BUTTON_NAMES.at(-1), "傳送");
+});
+
+/**
+ * Codex's native getByRole: substring match unless exact (browser-client.mjs / browser-service.mjs,
+ * 26.1106.51428, reviewed 2026-11-12). One fake locator per query, counted over the visible buttons.
+ */
+function codexTab(buttonNames: string[]) {
+  const queries: Array<{ name: string; exact: boolean }> = [];
+  const playwright = {
+    getByRole(role: string, query: { name: string; exact?: boolean }) {
+      const exact = query.exact === true;
+      queries.push({ name: query.name, exact });
+      const hits = role === "button"
+        ? buttonNames.filter((name) => (exact ? name === query.name : name.toLowerCase().includes(query.name.toLowerCase())))
+        : [];
+      return { hits, count: async () => hits.length };
+    },
+  };
+  return { tab: { playwright } as never, queries };
+}
+
+test("the Codex send lookup never takes a button that only contains a send name", async () => {
+  for (const other of ["已傳送訊息", "傳送檔案"]) {
+    const { tab, queries } = codexTab(["傳送", other]);
+    const locator = (await findSendButtonLocator(tab)) as unknown as { hits: string[] } | undefined;
+    assert.deepEqual(locator?.hits, ["傳送"], other);
+    assert.ok(queries.every((query) => query.exact), other);
+  }
+});
+
+test("without exact names the same page would pick the wrong button", async () => {
+  const { tab } = codexTab(["傳送", "已傳送訊息"]);
+  const loose = tab as unknown as { playwright: { getByRole: (r: string, q: { name: string }) => { hits: string[]; count(): Promise<number> } } };
+  const chosen: string[][] = [];
+  for (const name of SEND_BUTTON_NAMES) {
+    const locator = loose.playwright.getByRole("button", { name });
+    if ((await locator.count()) === 1) {
+      chosen.push(locator.hits);
+      break;
+    }
+  }
+  assert.deepEqual(chosen, [["已傳送訊息"]]);
 });

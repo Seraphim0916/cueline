@@ -306,6 +306,8 @@ function fakeBrowser(options: {
   hydratedComposer?: boolean;
   sendButtonAvailable?: boolean;
   initialModel?: string | null;
+  /** Labels come from the reasoning-effort button; default: anything that is not a legacy model name. */
+  effortModel?: boolean;
   legacyModelPickerPresent?: boolean;
   modelReadSequence?: Array<string | null>;
   proOptionAvailable?: boolean;
@@ -384,7 +386,13 @@ function fakeBrowser(options: {
     sendButton.hangClick = options.hangSendClick ?? false;
     sendButton.firstClickError = options.firstClickError ?? sendButton.firstClickError;
   }
-  const requestedRoles: Array<{ role: string; name: string }> = [];
+  const requestedRoles: Array<{ role: string; name: string; exact?: boolean }> = [];
+  const legacyModelLabel =
+    /^(?:Instant(?:\s+\d+(?:\.\d+)*)?|Medium|High|Extra High|Thinking|Auto|Pro(?:\s+(?:Standard|Extended))?)$/i;
+  const modelReading = (label: string | null) =>
+    label === null
+      ? null
+      : { label, effort: options.effortModel ?? !legacyModelLabel.test(label) };
   const requestedSelectors: string[] = [];
   let stateIndex = 0;
   let stateRead = 0;
@@ -410,8 +418,12 @@ function fakeBrowser(options: {
       }
       return options.hydratedComposer ? hydratedComposer : missingHydratedComposer;
     },
-    getByRole(role: string, query: { name: string }) {
-      requestedRoles.push({ role, name: query.name });
+    getByRole(role: string, query: { name: string; exact?: boolean }) {
+      requestedRoles.push(
+        query.exact === undefined
+          ? { role, name: query.name }
+          : { role, name: query.name, exact: query.exact },
+      );
       if (role === "textbox") return composer;
       if (role === "menuitemradio" && query.name === "Pro") {
         return options.proOptionAvailable === false ? missingProOption : proOption;
@@ -534,10 +546,10 @@ function fakeBrowser(options: {
               Math.min(modelRead, options.modelReadSequence.length - 1)
             ] ?? null;
           modelRead += 1;
-          return value as Result;
+          return modelReading(value) as Result;
         }
         const hasLegacyPicker = options.legacyModelPickerPresent !== false;
-        return (hasLegacyPicker ? modelLabel : null) as Result;
+        return modelReading(hasLegacyPicker ? modelLabel : null) as Result;
       }
       if (
         typeof argument === "object" &&
@@ -6695,6 +6707,72 @@ test("refuses to send below Pro on the reasoning-effort slider without touching 
   assert.equal(fixture.modelPicker.clicks, 0);
   assert.equal(fixture.proOption.clicks, 0);
   assert.deepEqual(fixture.composer.fills, []);
+  assert.equal(fixture.sendSubmissions(), 0);
+  assert.equal(fixture.coordinateClicks(), 0);
+  assert.ok(fixture.sendButtons.every((button) => button.clicks === 0));
+});
+
+test("on the reasoning-effort slider only a value of exactly Pro is Pro", async () => {
+  for (const value of ["Pro Standard", "Pro Extended", "pro", "Medium"]) {
+    const fixture = fakeBrowser({
+      initialModel: value,
+      effortModel: true,
+      states: [{ isAnswering: false, assistantText: "", assistantMessageCount: 0 }],
+    });
+    const adapter = createCodexIabAdapter({
+      browser: fixture.browser,
+      pollIntervalMs: 1,
+      stableMs: 0,
+      timeoutMs: 1_000,
+    });
+    await assert.rejects(
+      adapter.sendTurn({
+        runId: "run_effort_exact",
+        round: 1,
+        requestId: "msg_effort_exact",
+        prompt: "Require exact Pro",
+      }),
+      (error: unknown) =>
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "PRO_MODEL_UNAVAILABLE" &&
+        error.message.includes(`'${value}'`),
+      value,
+    );
+    assert.equal(fixture.modelPicker.clicks, 0, value);
+    assert.deepEqual(fixture.composer.fills, [], value);
+    assert.equal(fixture.sendSubmissions(), 0, value);
+    assert.equal(fixture.coordinateClicks(), 0, value);
+  }
+});
+
+test("looks up the send button by whole name only", async () => {
+  const fixture = fakeBrowser({
+    initialModel: "Pro",
+    effortModel: true,
+    states: [
+      { isAnswering: false, assistantText: "", assistantMessageCount: 0 },
+      { isAnswering: false, assistantText: "complete", assistantMessageCount: 1 },
+    ],
+  });
+  const adapter = createCodexIabAdapter({
+    browser: fixture.browser,
+    pollIntervalMs: 1,
+    stableMs: 0,
+    timeoutMs: 1_000,
+  });
+
+  await adapter.sendTurn({
+    runId: "run_send_exact",
+    round: 1,
+    requestId: "msg_send_exact",
+    prompt: "Exact send",
+  });
+
+  const sendLookups = fixture.requestedRoles.filter((request) => request.role === "button");
+  assert.ok(sendLookups.length > 0);
+  assert.ok(sendLookups.every((request) => request.exact === true));
+  assert.equal(fixture.sendSubmissions(), 1);
 });
 
 test("refuses to send when the composer model selector cannot be identified", async () => {

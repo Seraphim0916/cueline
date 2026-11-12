@@ -70,7 +70,7 @@ Process 모드는 `executor: "process"`와 `allowProcessExecution: true`가 모�
 
 ## 컨트롤러는 반드시 Pro 모델이어야 합니다
 
-컴포저의 모델 선택기가 `Pro`를 가리키지 않으면 CueLine은 전송을 거부합니다. 대화가 다른 모델에 머물러 있으면 CueLine이 먼저 컴포저를 `Pro`로 전환합니다 — 이것이 CueLine에게 허용된 유일한 모델 전환입니다. 검증된 실제 실행에서 CueLine은 Instant를 Pro로 전환했고, 응답은 `gpt-5-6-pro`로 돌아왔습니다.
+컴포저의 모델 선택기가 `Pro`를 가리키지 않으면 CueLine은 전송을 거부합니다. `Pro`로 맞추는 방법은 ChatGPT 화면에 따라 다릅니다. 기존 모델 메뉴에서는 CueLine이 먼저 컴포저를 `Pro`로 전환합니다 — 이것이 CueLine에게 허용된 유일한 모델 전환입니다. 검증된 실제 실행에서 CueLine은 Instant를 Pro로 전환했고, 응답은 `gpt-5-6-pro`로 돌아왔습니다. 새 화면에서는 Pro가 추론 강도 슬라이더의 맨 오른쪽 단계에 있으며, CueLine은 슬라이더를 움직이지 않습니다. 운영자가 실행 전에 직접 `Pro`까지 끌어 놓아야 하며, 그 밖의 값(Pro로 시작하기만 하는 이름 포함)은 입력이나 전송 전에 `PRO_MODEL_UNAVAILABLE`로 명시적으로 실패합니다.
 
 고르는 것과 증명하는 것은 다릅니다. 응답이 올 때마다 CueLine은 완료된 어시스턴트 메시지의 모델 slug를 읽고 그것이 Pro slug이기를 요구합니다. 전송과 응답 사이에 등급이 낮아지더라도 신뢰하지 않고 잡아냅니다. 실패는 `MODEL_SELECTOR_MISSING`, `PRO_MODEL_UNAVAILABLE`, `PRO_MODEL_SELECTION_FAILED`, `PRO_MODEL_MISMATCH`로 드러나며, 받아들여진 답으로 둔갑하는 일은 결코 없습니다.
 
@@ -150,7 +150,7 @@ cueline doctor
 다음으로 Codex에서 진행합니다.
 
 1. Codex의 내장 Browser에서 `https://chatgpt.com`을 열고 로그인합니다.
-2. 컨트롤러로 사용할 대화를 선택한 상태로 둡니다. 해당 페이지가 컨트롤러입니다. 선택된 탭이 없고 일치하는 ChatGPT 탭이 여러 개라면 CueLine은 첫 번째를 임의로 고르지 않고 `IAB_CHATGPT_TAB_AMBIGUOUS`를 반환합니다. composer는 `Pro` 모델에 있어야 합니다. 그렇지 않으면 CueLine은 먼저 `Pro`를 선택하며, 선택할 수 없으면 전송을 거부합니다.
+2. 컨트롤러로 사용할 대화를 선택한 상태로 둡니다. 해당 페이지가 컨트롤러입니다. 선택된 탭이 없고 일치하는 ChatGPT 탭이 여러 개라면 CueLine은 첫 번째를 임의로 고르지 않고 `IAB_CHATGPT_TAB_AMBIGUOUS`를 반환합니다. composer는 `Pro`에 있어야 합니다. 기존 모델 메뉴에서는 CueLine이 `Pro`를 선택하고, 새 추론 강도 슬라이더는 먼저 직접 `Pro`까지 끌어 놓아야 합니다. `Pro`가 아니면 전송을 거부합니다.
 3. Codex에 CueLine으로 작업을 처리해 달라고 요청합니다. *“CueLine을 사용해서 열려 있는 ChatGPT Pro 대화가 이 작업을 지휘하게 해 주세요.”*
 4. 반환된 `runId`를 보관합니다. 중단된 run은 이 값으로 재개합니다.
 
@@ -348,7 +348,7 @@ npm pack --dry-run
 
 ## 0.7.9의 알려진 제한 사항
 
-텍스트 명령 전용입니다. run 하나당 대화는 하나입니다. `Pro` 선택이 CueLine이 하는 유일한 모델 전환입니다. 긴 텍스트의 자동 첨부 변환은 지원하지만 의도적 파일 업로드, 이미지, Deep Research, Projects, Apps는 지원하지 않습니다. Caller work는 명시적 claim/start와, 긴 작업에는 heartbeat가 필요합니다. process 실행은 이중 승인이 필요합니다. 모호한 전송이나 이미 시작된 작업은 자동 재시도하지 않습니다. macOS가 주 데스크톱 대상이고 Linux가 CI 대상이며 Windows는 검증되지 않았습니다. 어댑터는 현재 ChatGPT 웹 UI에 의존하므로, UI 변경은 지어낸 답이 아니라 명시적 오류로 드러납니다.
+텍스트 명령 전용입니다. run 하나당 대화는 하나입니다. `Pro` 선택이 CueLine이 하는 유일한 모델 전환이며, 기존 모델 메뉴에서만 합니다. 추론 강도 슬라이더는 움직이지 않습니다. 새 추론 강도 화면은 페이지 증거를 확보한 번체 중국어(zh-TW)만 지원하며, 그 화면의 다른 로캘은 `MODEL_SELECTOR_MISSING`으로 거부하고 전송하지 않습니다. 긴 텍스트의 자동 첨부 변환은 지원하지만 의도적 파일 업로드, 이미지, Deep Research, Projects, Apps는 지원하지 않습니다. Caller work는 명시적 claim/start와, 긴 작업에는 heartbeat가 필요합니다. process 실행은 이중 승인이 필요합니다. 모호한 전송이나 이미 시작된 작업은 자동 재시도하지 않습니다. macOS가 주 데스크톱 대상이고 Linux가 CI 대상이며 Windows는 검증되지 않았습니다. 어댑터는 현재 ChatGPT 웹 UI에 의존하므로, UI 변경은 지어낸 답이 아니라 명시적 오류로 드러납니다.
 
 전체 표는 [compatibility](docs/compatibility.md)를 보세요.
 

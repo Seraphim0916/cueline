@@ -64,7 +64,7 @@ export interface IabLocator {
 }
 
 export interface IabPlaywright {
-  getByRole(role: string, query: { name: string }): IabLocator;
+  getByRole(role: string, query: { name: string; exact?: boolean }): IabLocator;
   locator?(selector: string): IabLocator;
   evaluate<Result, Argument = undefined>(
     pageFunction: (argument: Argument) => Result | Promise<Result>,
@@ -836,7 +836,10 @@ export async function readPageProbeState(tab: IabTab): Promise<PageProbeState> {
         .map((element) => {
           const text = String((element as HTMLElement).innerText ?? element.textContent ?? "");
           const parts = text.split(/\n|\|/).map((part) => normalize(part)).filter((part) => part !== "");
-          if (parts.length === 2 && effortHeadings.includes(parts[0]!)) return parts[1]!;
+          // Same rule as the send gate: an effort value is Pro only when it is exactly "Pro".
+          if (parts.length === 2 && effortHeadings.includes(parts[0]!)) {
+            return parts[1] === "Pro" ? parts[1] : `${parts[0]} ${parts[1]}`;
+          }
           const label = normalize(element.getAttribute("aria-label") ?? text);
           return knownModel.test(label) ? label : null;
         })

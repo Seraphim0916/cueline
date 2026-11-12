@@ -70,7 +70,7 @@ Process モードは `executor: "process"` と `allowProcessExecution: true` の
 
 ## コントローラーは Pro モデルでなければなりません
 
-コンポーザーのモデルセレクターが `Pro` を示していないかぎり、CueLine は送信を拒否します。会話が別のモデルにある場合、CueLine はまずコンポーザーを `Pro` に切り替えます——それが唯一許されたモデル切り替えです。検証済みのライブ実行では、Instant を Pro に切り替え、応答は `gpt-5-6-pro` として返りました。
+コンポーザーのモデルセレクターが `Pro` を示していないかぎり、CueLine は送信を拒否します。`Pro` にする方法は ChatGPT の画面によって異なります。旧来のモデルメニューでは、CueLine がまずコンポーザーを `Pro` に切り替えます——それが唯一許されたモデル切り替えです。検証済みのライブ実行では、Instant を Pro に切り替え、応答は `gpt-5-6-pro` として返りました。新しい画面では Pro は推論の強度スライダー（繁体字中国語の画面では「推理強度」）の右端の段にあり、CueLine はスライダーを動かしません。操作者が実行前に自分で `Pro` までドラッグします。それ以外の値（Pro で始まるだけの名前を含む）は、入力や送信の前に `PRO_MODEL_UNAVAILABLE` で明示的に失敗します。
 
 選ぶことと、証明することは違います。各応答のあと CueLine は、完了したアシスタントメッセージのモデル slug を読み、それが Pro の slug であることを要求します。送信から返信までのあいだに格下げが起きても、信用せずに検出します。失敗は `MODEL_SELECTOR_MISSING`、`PRO_MODEL_UNAVAILABLE`、`PRO_MODEL_SELECTION_FAILED`、`PRO_MODEL_MISMATCH` として表面化し、受理された回答になることは決してありません。
 
@@ -150,7 +150,7 @@ cueline doctor
 次に Codex で操作します。
 
 1. Codex の内蔵 Browser で `https://chatgpt.com` を開き、サインインします。
-2. コントローラーにしたい会話を選択したままにします。そのページがコントローラーです。選択中のタブがなく、条件に一致する ChatGPT タブが複数ある場合、CueLine は先頭を勝手に選ばず `IAB_CHATGPT_TAB_AMBIGUOUS` を返します。composer は `Pro` モデルでなければなりません。そうでない場合、CueLine は先に `Pro` を選択し、それができなければ送信を拒否します。
+2. コントローラーにしたい会話を選択したままにします。そのページがコントローラーです。選択中のタブがなく、条件に一致する ChatGPT タブが複数ある場合、CueLine は先頭を勝手に選ばず `IAB_CHATGPT_TAB_AMBIGUOUS` を返します。composer は `Pro` でなければなりません。旧来のモデルメニューでは CueLine が `Pro` を選択します。新しい推論の強度スライダーでは、先に自分で `Pro` までドラッグしてください。`Pro` でなければ送信を拒否します。
 3. Codex に CueLine でタスクを処理するよう依頼します。*「CueLine を使い、開いている ChatGPT Pro の会話にこのタスクを指揮させてください。」*
 4. 返された `runId` を保持します。中断した run を再開する際に使います。
 
@@ -348,7 +348,7 @@ npm pack --dry-run
 
 ## 0.7.9 での既知の制限
 
-テキストコマンドのみ。1 回の run につき会話は 1 つです。`Pro` の選択が CueLine が行う唯一のモデル切り替えです。長文の自動添付変換は対応しますが、意図的なファイルアップロード、画像、Deep Research、Projects、Apps は非対応です。Caller work は明示的な claim/start と、長時間作業では heartbeat が必要です。process 実行は二重承認が必要です。曖昧な送信や開始済みジョブを自動再試行しません。macOS が主要デスクトップターゲット、Linux が CI ターゲットで、Windows は未検証です。アダプターは現行の ChatGPT ウェブ UI に依存するため、UI 変更は捏造された回答ではなく明示的なエラーとして表面化します。
+テキストコマンドのみ。1 回の run につき会話は 1 つです。`Pro` の選択が CueLine が行う唯一のモデル切り替えで、旧来のモデルメニューでのみ行います。推論の強度スライダーは動かしません。新しい推論の強度画面は、ページ証拠を取得できた繁体字中国語（zh-TW）のみ対応です。その画面のほかのロケールでは `MODEL_SELECTOR_MISSING` で拒否し、送信しません。長文の自動添付変換は対応しますが、意図的なファイルアップロード、画像、Deep Research、Projects、Apps は非対応です。Caller work は明示的な claim/start と、長時間作業では heartbeat が必要です。process 実行は二重承認が必要です。曖昧な送信や開始済みジョブを自動再試行しません。macOS が主要デスクトップターゲット、Linux が CI ターゲットで、Windows は未検証です。アダプターは現行の ChatGPT ウェブ UI に依存するため、UI 変更は捏造された回答ではなく明示的なエラーとして表面化します。
 
 完全な対応表は [compatibility](docs/compatibility.md) を参照してください。
 

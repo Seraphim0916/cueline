@@ -72,7 +72,7 @@ Every run is stored under `~/.cueline/runs` with a complete append-only event ti
 
 ## The controller must be a Pro model
 
-CueLine refuses to send unless the composer's model selector reads `Pro`. If the conversation sits on another model, CueLine switches the composer to `Pro` first — that is the only model switch it is allowed to make. In a verified live run it switched Instant to Pro and the reply came back as `gpt-5-6-pro`.
+CueLine refuses to send unless the composer's model selector reads `Pro`. How it gets there depends on the ChatGPT interface. On the older model menu, CueLine switches the composer to `Pro` first — that is the only model switch it is allowed to make; in a verified live run it switched Instant to Pro and the reply came back as `gpt-5-6-pro`. On the newer interface, where Pro is the far-right step of the reasoning-effort slider, CueLine never moves the slider: the operator drags it to `Pro` before the run, and any other value — including names that merely start with Pro — fails with `PRO_MODEL_UNAVAILABLE` before anything is typed or sent.
 
 Selecting is not the same as proving. After each response CueLine reads the completed assistant message's model slug and requires it to be a Pro slug, so a downgrade between send and reply is caught rather than trusted. A failure surfaces as `MODEL_SELECTOR_MISSING`, `PRO_MODEL_UNAVAILABLE`, `PRO_MODEL_SELECTION_FAILED`, or `PRO_MODEL_MISMATCH` — never as an accepted answer.
 
@@ -152,7 +152,7 @@ cueline doctor
 Then, in Codex:
 
 1. Open `https://chatgpt.com` in Codex's built-in Browser and sign in.
-2. Leave the conversation you want to be in charge selected — that page is the controller. If no selected tab is available and several matching ChatGPT tabs exist, CueLine returns `IAB_CHATGPT_TAB_AMBIGUOUS` instead of choosing the first one. Its composer must be on a `Pro` model; CueLine selects `Pro` for you if it is not, and refuses to send otherwise.
+2. Leave the conversation you want to be in charge selected — that page is the controller. If no selected tab is available and several matching ChatGPT tabs exist, CueLine returns `IAB_CHATGPT_TAB_AMBIGUOUS` instead of choosing the first one. Its composer must be on `Pro`: on the older model menu CueLine selects `Pro` for you; on the newer reasoning-effort slider you drag it to `Pro` yourself first. Anything else is refused before sending.
 3. Ask Codex to use CueLine for the task: *"Use CueLine and let the open ChatGPT Pro conversation direct this task."*
 4. Keep the returned `runId`. It is how an interrupted run is resumed.
 
@@ -380,7 +380,7 @@ npm pack --dry-run
 
 ## Known limits in 0.7.9
 
-Text commands only. One conversation per run. Selecting `Pro` is the only model switch CueLine makes. Automatic long-text-to-attachment conversion is supported, but deliberate file upload, images, Deep Research, Projects, and Apps are not. Caller `work` requires an explicit durable claim/start, executor heartbeats, and executor-reported completed-progress checkpoints for long work; CueLine does not infer progress from LLM text. Process execution requires two explicit authorization fields. No automatic retry or fallback starts work twice. macOS is the primary desktop target and Linux is the CI target; Windows is unverified. The adapter depends on the current ChatGPT web UI, so a UI change surfaces explicitly, never as a fabricated answer.
+Text commands only. One conversation per run. Selecting `Pro` is the only model switch CueLine makes, and only on the older model menu; it never moves the reasoning-effort slider. The newer reasoning-effort interface is supported only in Traditional Chinese (zh-TW), the only locale with captured page evidence; that interface in other locales fails with `MODEL_SELECTOR_MISSING` instead of sending. Automatic long-text-to-attachment conversion is supported, but deliberate file upload, images, Deep Research, Projects, and Apps are not. Caller `work` requires an explicit durable claim/start, executor heartbeats, and executor-reported completed-progress checkpoints for long work; CueLine does not infer progress from LLM text. Process execution requires two explicit authorization fields. No automatic retry or fallback starts work twice. macOS is the primary desktop target and Linux is the CI target; Windows is unverified. The adapter depends on the current ChatGPT web UI, so a UI change surfaces explicitly, never as a fabricated answer.
 
 See [compatibility](docs/compatibility.md) for the full matrix.
 

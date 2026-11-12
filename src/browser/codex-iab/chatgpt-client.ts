@@ -272,14 +272,23 @@ async function findUniqueLocator(
   tab: IabTab,
   role: string,
   names: readonly string[],
+  exact = false,
 ): Promise<IabLocator | undefined> {
   for (const name of names) {
-    const locator = tab.playwright.getByRole(role, { name });
+    const locator = tab.playwright.getByRole(role, exact ? { name, exact } : { name });
     if ((await locator.count()) === 1) {
       return locator;
     }
   }
   return undefined;
+}
+
+/**
+ * Codex's native getByRole matches names by substring unless `exact` is set,
+ * so a short alias such as 傳送 would also hit 已傳送訊息. Send needs whole names.
+ */
+export async function findSendButtonLocator(tab: IabTab): Promise<IabLocator | undefined> {
+  return findUniqueLocator(tab, "button", SEND_BUTTON_NAMES, true);
 }
 
 async function isActionableLocator(locator: IabLocator): Promise<boolean> {
@@ -315,12 +324,18 @@ function submissionStateForStage(
   return stage === "submitting" ? "possibly_sent" : "submitted";
 }
 
+/** Which control a label came from: the effort slider's Pro step must read exactly "Pro". */
+export interface ComposerModelReading {
+  label: string;
+  effort: boolean;
+}
+
 /** Self-contained page function: it is shipped as source text to the page. */
 export const readComposerModelLabelInPage = ({
   modelPickerSelector,
 }: {
   modelPickerSelector: string;
-}): string | null => {
+}): ComposerModelReading | null => {
   const knownModel = /^(?:Instant(?:\s+\d+(?:\.\d+)*)?|Medium|High|Extra High|Thinking|Auto|Pro(?:\s+(?:Standard|Extended))?)$/i;
   const effortHeadings = ["推理強度"];
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim();
@@ -336,33 +351,57 @@ export const readComposerModelLabelInPage = ({
       // Effort button: exactly "<heading>" + one value line. Its value is the
       // label even when it is not a model name, so callers can name it.
       const parts = text.split(/\n|\|/).map(normalize).filter((part) => part !== "");
-      if (parts.length === 2 && effortHeadings.includes(parts[0]!)) return parts[1]!;
+      if (parts.length === 2 && effortHeadings.includes(parts[0]!)) {
+        return { label: parts[1]!, effort: true };
+      }
       const label = normalize(String(element.getAttribute("aria-label") ?? text));
-      return knownModel.test(label) ? label : null;
+      return knownModel.test(label) ? { label, effort: false } : null;
     })
-    .filter((label): label is string => label !== null);
+    .filter((reading): reading is ComposerModelReading => reading !== null);
   return labels.length === 1 ? labels[0]! : null;
 };
 
-async function readComposerModelLabel(tab: IabTab): Promise<string | null> {
+function isConfirmedPro(reading: ComposerModelReading | null): boolean {
+  if (reading === null) return false;
+  return reading.effort ? reading.label === REQUIRED_MODEL_LABEL : isProLabel(reading.label);
+}
+
+/**
+ * Text form for evidence and Pro checks that only see a string: an effort value
+ * other than exactly "Pro" keeps its heading, so "Pro Standard" cannot pass as Pro.
+ */
+export function composerModelLabelText(reading: ComposerModelReading | null): string | null {
+  if (reading === null) return null;
+  if (!reading.effort || reading.label === REQUIRED_MODEL_LABEL) return reading.label;
+  return `推理強度 ${reading.label}`;
+}
+
+async function readComposerModelReading(tab: IabTab): Promise<ComposerModelReading | null> {
   return tab.playwright.evaluate(readComposerModelLabelInPage, {
     modelPickerSelector: MODEL_PICKER_SELECTOR,
   });
+}
+
+async function readComposerModelReadingWhenReady(
+  tab: IabTab,
+  signal?: AbortSignal,
+): Promise<ComposerModelReading | null> {
+  for (let attempt = 0; attempt < MODEL_LABEL_READ_ATTEMPTS; attempt += 1) {
+    throwIfCancelled(signal);
+    const reading = await readComposerModelReading(tab);
+    if (reading !== null) return reading;
+    if (attempt < MODEL_LABEL_READ_ATTEMPTS - 1) {
+      await tab.playwright.waitForTimeout(MODEL_LABEL_RETRY_INTERVAL_MS);
+    }
+  }
+  return null;
 }
 
 async function readComposerModelLabelWhenReady(
   tab: IabTab,
   signal?: AbortSignal,
 ): Promise<string | null> {
-  for (let attempt = 0; attempt < MODEL_LABEL_READ_ATTEMPTS; attempt += 1) {
-    throwIfCancelled(signal);
-    const label = await readComposerModelLabel(tab);
-    if (label !== null) return label;
-    if (attempt < MODEL_LABEL_READ_ATTEMPTS - 1) {
-      await tab.playwright.waitForTimeout(MODEL_LABEL_RETRY_INTERVAL_MS);
-    }
-  }
-  return null;
+  return composerModelLabelText(await readComposerModelReadingWhenReady(tab, signal));
 }
 
 class CodexIabAdapter implements BrowserAdapter {
@@ -506,15 +545,16 @@ class CodexIabAdapter implements BrowserAdapter {
   }
 
   async #ensureProModel(tab: IabTab, signal?: AbortSignal): Promise<string> {
-    let label = await readComposerModelLabelWhenReady(tab, signal);
-    if (isProLabel(label)) return label;
-    if (label === null) {
+    const reading = await readComposerModelReadingWhenReady(tab, signal);
+    if (reading !== null && isConfirmedPro(reading)) return reading.label;
+    if (reading === null) {
       throw new CueLineError(
         "MODEL_SELECTOR_MISSING",
         "Could not identify ChatGPT's composer model selector. Refusing to send without Pro evidence.",
       );
     }
-    if (!LEGACY_MODEL_LABEL.test(label)) {
+    const label = reading.label;
+    if (reading.effort || !LEGACY_MODEL_LABEL.test(label)) {
       // Reasoning-effort slider: Pro is its last step. CueLine never drags it.
       throw new CueLineError(
         "PRO_MODEL_UNAVAILABLE",
@@ -544,14 +584,14 @@ class CodexIabAdapter implements BrowserAdapter {
     }
     await proOption.click({ timeoutMs: 10_000 });
     await tab.playwright.waitForTimeout(250);
-    label = await readComposerModelLabel(tab);
-    if (!isProLabel(label)) {
+    const switched = await readComposerModelReading(tab);
+    if (switched === null || !isConfirmedPro(switched)) {
       throw new CueLineError(
         "PRO_MODEL_SELECTION_FAILED",
-        `ChatGPT did not switch to Pro; current composer model is '${label ?? "unknown"}'.`,
+        `ChatGPT did not switch to Pro; current composer model is '${switched?.label ?? "unknown"}'.`,
       );
     }
-    return label;
+    return switched.label;
   }
 
   async #submissionStarted(
@@ -821,7 +861,7 @@ class CodexIabAdapter implements BrowserAdapter {
         "The one-shot post-fix retry requires one coordinate click whose center resolves to the inspected send button; no safe coordinate was available.",
       );
     }
-    const locator = await findUniqueLocator(tab, "button", SEND_BUTTON_NAMES);
+    const locator = await findSendButtonLocator(tab);
     if (locator) {
       return { kind: "locator", locator, evidence: targetEvidence("locator") };
     }
@@ -2228,17 +2268,14 @@ class CodexIabAdapter implements BrowserAdapter {
         );
       }
       const tab = await this.#getTab();
-      const selectedModelLabel = await readComposerModelLabelWhenReady(
-        tab,
-        input.signal,
-      );
-      if (!isProLabel(selectedModelLabel)) {
+      const reading = await readComposerModelReadingWhenReady(tab, input.signal);
+      if (reading === null || !isConfirmedPro(reading)) {
         throw new CueLineError(
           "CONTROLLER_RECONCILIATION_MODEL_UNVERIFIED",
           "The existing conversation does not currently expose a Pro composer label; refusing submitted-turn recovery.",
         );
       }
-      return await this.#observeSubmittedDelivery(tab, input, selectedModelLabel);
+      return await this.#observeSubmittedDelivery(tab, input, reading.label);
     } catch (error) {
       throw this.#reconciliationFailure(error, input);
     }
