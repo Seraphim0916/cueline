@@ -826,16 +826,21 @@ export async function readPageProbeState(tab: IabTab): Promise<PageProbeState> {
         assistantMessages.at(-1)?.getAttribute("data-message-model-slug") ?? null;
 
       const knownModel = /^(?:Instant(?:\s+\d+(?:\.\d+)*)?|Medium|High|Extra High|Thinking|Auto|Pro(?:\s+(?:Standard|Extended))?)$/i;
-      const modelLabels = Array.from(document.querySelectorAll("button.__composer-pill"))
+      const effortHeadings = ["推理強度"];
+      const modelLabels = Array.from(
+        document.querySelectorAll(
+          'button.__composer-pill, button[aria-haspopup="menu"][aria-label="選取 ChatGPT 模型"]',
+        ),
+      )
         .filter(isVisible)
-        .map((element) =>
-          normalize(
-            element.getAttribute("aria-label") ??
-              (element as HTMLElement).innerText ??
-              element.textContent,
-          ),
-        )
-        .filter((label) => knownModel.test(label));
+        .map((element) => {
+          const text = String((element as HTMLElement).innerText ?? element.textContent ?? "");
+          const parts = text.split(/\n|\|/).map((part) => normalize(part)).filter((part) => part !== "");
+          if (parts.length === 2 && effortHeadings.includes(parts[0]!)) return parts[1]!;
+          const label = normalize(element.getAttribute("aria-label") ?? text);
+          return knownModel.test(label) ? label : null;
+        })
+        .filter((label): label is string => label !== null);
       const selectedModelLabel = modelLabels.length === 1 ? modelLabels[0]! : null;
 
       const composer = document.querySelector('#prompt-textarea[contenteditable="true"]');
@@ -881,6 +886,7 @@ export async function readPageProbeState(tab: IabTab): Promise<PageProbeState> {
         "傳送訊息",
         "送出提示",
         "送出訊息",
+        "傳送",
       ]);
       const sendButtons = Array.from(root.querySelectorAll("button")).filter((element) => {
         const label = normalize(

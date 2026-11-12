@@ -99,8 +99,13 @@ const DEFAULT_PENDING_DIAGNOSTIC_MS = 10 * 60 * 1_000;
 const COMPOSER_HYDRATION_TIMEOUT_MS = 5_000;
 const SUBMITTED_RECOVERY_HYDRATION_TIMEOUT_MS = 10_000;
 const CONTENTEDITABLE_COMPOSER_SELECTOR = '#prompt-textarea[contenteditable="true"]';
-const MODEL_PICKER_SELECTOR = "button.__composer-pill";
+// The legacy pill, or the reasoning-effort button whose accessible name only
+// says what it does (zh-TW evidence, 2026-11-12); its visible text carries the value.
+export const MODEL_PICKER_SELECTOR =
+  'button.__composer-pill, button[aria-haspopup="menu"][aria-label="選取 ChatGPT 模型"]';
 const REQUIRED_MODEL_LABEL = "Pro";
+const LEGACY_MODEL_LABEL =
+  /^(?:Instant(?:\s+\d+(?:\.\d+)*)?|Medium|High|Extra High|Thinking|Auto|Pro(?:\s+(?:Standard|Extended))?)$/i;
 const MODEL_LABEL_READ_ATTEMPTS = 50;
 const MODEL_LABEL_RETRY_INTERVAL_MS = 100;
 const COMPOSER_READY_TIMEOUT_MS = 30_000;
@@ -310,31 +315,39 @@ function submissionStateForStage(
   return stage === "submitting" ? "possibly_sent" : "submitted";
 }
 
+/** Self-contained page function: it is shipped as source text to the page. */
+export const readComposerModelLabelInPage = ({
+  modelPickerSelector,
+}: {
+  modelPickerSelector: string;
+}): string | null => {
+  const knownModel = /^(?:Instant(?:\s+\d+(?:\.\d+)*)?|Medium|High|Extra High|Thinking|Auto|Pro(?:\s+(?:Standard|Extended))?)$/i;
+  const effortHeadings = ["推理強度"];
+  const normalize = (value: string) => value.replace(/\s+/g, " ").trim();
+  const labels = Array.from(document.querySelectorAll(modelPickerSelector))
+    .filter((element) => {
+      if ((element as HTMLElement).hidden) return false;
+      if (element.getAttribute("aria-hidden") === "true") return false;
+      const style = window.getComputedStyle(element);
+      return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
+    })
+    .map((element) => {
+      const text = String((element as HTMLElement).innerText ?? element.textContent ?? "");
+      // Effort button: exactly "<heading>" + one value line. Its value is the
+      // label even when it is not a model name, so callers can name it.
+      const parts = text.split(/\n|\|/).map(normalize).filter((part) => part !== "");
+      if (parts.length === 2 && effortHeadings.includes(parts[0]!)) return parts[1]!;
+      const label = normalize(String(element.getAttribute("aria-label") ?? text));
+      return knownModel.test(label) ? label : null;
+    })
+    .filter((label): label is string => label !== null);
+  return labels.length === 1 ? labels[0]! : null;
+};
+
 async function readComposerModelLabel(tab: IabTab): Promise<string | null> {
-  return tab.playwright.evaluate(
-    ({ modelPickerSelector }) => {
-      const knownModel = /^(?:Instant(?:\s+\d+(?:\.\d+)*)?|Medium|High|Extra High|Thinking|Auto|Pro(?:\s+(?:Standard|Extended))?)$/i;
-      const labels = Array.from(document.querySelectorAll(modelPickerSelector))
-        .filter((element) => {
-          if ((element as HTMLElement).hidden) return false;
-          if (element.getAttribute("aria-hidden") === "true") return false;
-          const style = window.getComputedStyle(element);
-          return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
-        })
-        .map((element) =>
-          String(
-            element.getAttribute("aria-label") ??
-              (element as HTMLElement).innerText ??
-              element.textContent ??
-              "",
-          ),
-        )
-        .map((label) => label.replace(/\s+/g, " ").trim())
-        .filter((label) => knownModel.test(label));
-      return labels.length === 1 ? labels[0]! : null;
-    },
-    { modelPickerSelector: MODEL_PICKER_SELECTOR },
-  );
+  return tab.playwright.evaluate(readComposerModelLabelInPage, {
+    modelPickerSelector: MODEL_PICKER_SELECTOR,
+  });
 }
 
 async function readComposerModelLabelWhenReady(
@@ -499,6 +512,13 @@ class CodexIabAdapter implements BrowserAdapter {
       throw new CueLineError(
         "MODEL_SELECTOR_MISSING",
         "Could not identify ChatGPT's composer model selector. Refusing to send without Pro evidence.",
+      );
+    }
+    if (!LEGACY_MODEL_LABEL.test(label)) {
+      // Reasoning-effort slider: Pro is its last step. CueLine never drags it.
+      throw new CueLineError(
+        "PRO_MODEL_UNAVAILABLE",
+        `ChatGPT reasoning effort is '${label}', not Pro. Open 推理強度 next to the composer, drag the slider to the far right until Pro is shown, then retry.`,
       );
     }
     if (!tab.playwright.locator) {

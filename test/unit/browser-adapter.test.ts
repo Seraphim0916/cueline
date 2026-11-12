@@ -402,7 +402,7 @@ function fakeBrowser(options: {
   const playwright = {
     locator(selector: string) {
       requestedSelectors.push(selector);
-      if (selector === "button.__composer-pill") return modelPicker;
+      if (selector.includes("button.__composer-pill")) return modelPicker;
       if (selector === '[data-testid="conversation-options-button"]') {
         return options.archiveButtonAvailable === false
           ? missingConversationOptionsButton
@@ -6663,6 +6663,37 @@ test("refuses to send when the Pro model option is unavailable", async () => {
       "code" in error &&
       error.code === "PRO_MODEL_UNAVAILABLE",
   );
+  assert.deepEqual(fixture.composer.fills, []);
+});
+
+test("refuses to send below Pro on the reasoning-effort slider without touching the picker", async () => {
+  const fixture = fakeBrowser({
+    initialModel: "中",
+    states: [{ isAnswering: false, assistantText: "", assistantMessageCount: 0 }],
+  });
+  const adapter = createCodexIabAdapter({
+    browser: fixture.browser,
+    pollIntervalMs: 1,
+    stableMs: 0,
+    timeoutMs: 1_000,
+  });
+
+  await assert.rejects(
+    adapter.sendTurn({
+      runId: "run_effort_medium",
+      round: 1,
+      requestId: "msg_effort_medium",
+      prompt: "Require Pro",
+    }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "PRO_MODEL_UNAVAILABLE" &&
+      error.message.includes("'中'") &&
+      error.message.includes("far right"),
+  );
+  assert.equal(fixture.modelPicker.clicks, 0);
+  assert.equal(fixture.proOption.clicks, 0);
   assert.deepEqual(fixture.composer.fills, []);
 });
 

@@ -487,11 +487,12 @@ test("page probe recognizes an attachment and ignores a hidden residual Stop but
       return null;
     },
   };
+  let modelAria = "Pro";
   const model = {
     hidden: false,
     innerText: "Pro",
     textContent: "Pro",
-    getAttribute(name: string) { return name === "aria-label" ? "Pro" : null; },
+    getAttribute(name: string) { return name === "aria-label" ? modelAria : null; },
     closest() { return null; },
     getBoundingClientRect() { return { width: 80, height: 32 }; },
     getClientRects() { return [{}]; },
@@ -529,7 +530,7 @@ test("page probe recognizes an attachment and ignores a hidden residual Stop but
         if (selector === "button") {
           return includeLocalizedStop ? [hiddenStop, localizedStop, send] : [hiddenStop, send];
         }
-        if (selector === "button.__composer-pill") return [model];
+        if (selector.includes("button.__composer-pill")) return [model];
         if (selector === "[data-message-author-role]") return [assistant];
         return [];
       },
@@ -587,6 +588,14 @@ test("page probe recognizes an attachment and ignores a hidden residual Stop but
     localizedStopAria = "";
     localizedStopText = "応答を停止";
     assert.equal((await readPageProbeState(tab)).isAnswering, true, "visible-text fallback");
+    // zh-TW reasoning-effort button (2026-11-12 evidence): value in the visible text.
+    modelAria = "選取 ChatGPT 模型";
+    model.innerText = model.textContent = "推理強度\nPro";
+    assert.equal((await readPageProbeState(tab)).selectedModelLabel, "Pro");
+    model.innerText = model.textContent = "推理強度 | 中";
+    assert.equal((await readPageProbeState(tab)).selectedModelLabel, "中");
+    model.innerText = model.textContent = "推理強度";
+    assert.equal((await readPageProbeState(tab)).selectedModelLabel, null);
   } finally {
     for (const [name, descriptor] of [
       ["document", documentDescriptor],

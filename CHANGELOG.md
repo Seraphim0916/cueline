@@ -4,7 +4,7 @@
 
 ## 0.7.9 - 2026-11-12
 
-Maintenance release: 30 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
+Maintenance release: 32 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
 
 ### Fixed
 
@@ -15,6 +15,8 @@ Maintenance release: 30 fixes and 65 test commits from the C2 review rounds sinc
 - Output: error, handoff and archive truncation keeps whole characters (surrogate-safe); run diffs keep `null`; status keeps nested fields and timeline progress; handoff renders bounded delivery and blocker text; the Bearer audit is case-insensitive.
 - The Claude Desktop lane runner validates `maxUnclaimedTimeoutRetries` before any callback: it must be a non-negative safe integer, otherwise the run stops with `INVALID_RETRY_LIMIT` before a run is created or a browser is opened. Previously `Infinity` retried unclaimed bridge timeouts without end, `NaN` silently disabled retries, and negative or fractional values changed the retry count without an error (C2-B447).
 - The Claude Desktop lane finds the zh-TW ChatGPT composer again: its accessible name is now `問問 ChatGPT`, which was missing from the composer name list, so the run stopped with `COMPOSER_MISSING` before anything was sent. Names are still matched exactly, so a search box or a second textbox that merely mentions ChatGPT is never taken as the composer.
+- Pro is read again on ChatGPT's reasoning-effort button, whose accessible name (`選取 ChatGPT 模型`) only says what it does: the step shown in its visible text is the label, and only an exact `Pro` counts. A lower step (for example `中`) stops the turn with `PRO_MODEL_UNAVAILABLE` naming that step and asking the operator to drag the slider to the far right; CueLine never drags it. The legacy model pill and its automatic Pro selection are unchanged.
+- The zh-TW send button `傳送` is recognised by exact name, tried after the longer localized names.
 
 ### Tests
 
