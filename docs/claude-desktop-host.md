@@ -50,7 +50,8 @@ at most three consecutive retries. A successful continuation resets that budget.
 Claimed timeouts and unknown action outcomes are never retried. On failure,
 `lane.log` and the atomically replaced `lane-status.json` include the exact resume
 command. Exit codes are 0 for completion, 2 for a stopped run (including SIGTERM
-or SIGINT), and 1 for an unexpected startup/wrapper error.
+or SIGINT) or an invalid `status` invocation, and 1 for an unexpected
+startup/wrapper error.
 
 Each daemon exclusively creates `<bridge>/lane.lock` with its pid and start time.
 A live owner rejects another daemon with `CLAUDE_DESKTOP_LANE_LOCKED`; a dead or

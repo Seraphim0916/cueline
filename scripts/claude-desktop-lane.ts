@@ -73,6 +73,10 @@ async function expirePendingRequests(): Promise<void> {
 async function main(): Promise<number> {
   const [command, argument, runId, ...extra] = process.argv.slice(2);
   if (command === "status") {
+    if (argument !== undefined) {
+      console.error("CLAUDE_DESKTOP_LANE_USAGE: usage: cueline-claude-desktop-lane status");
+      return 2;
+    }
     try {
       console.log(await readFile(statusPath, "utf8"));
     } catch (error) {

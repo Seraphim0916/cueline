@@ -177,17 +177,17 @@ export function createFileBridgeTools(options: FileBridgeOptions): ClaudeAgentBr
     await fs.mkdir(`${root}/responses`);
 
     const createdAt = now();
+    const unclaimedDeadline = createdAt + timeoutMs;
     const request: FileBridgeRequest = {
       id,
       method,
       params,
       createdAt: new Date(createdAt).toISOString(),
-      expiresAt: new Date(createdAt + timeoutMs).toISOString(),
+      expiresAt: new Date(unclaimedDeadline).toISOString(),
       ...(options.daemonId === undefined ? {} : { daemonId: options.daemonId }),
     };
     await fs.writeAtomic(requestPath(id), JSON.stringify(request));
 
-    const publishedAt = now();
     let claimedAt: number | undefined;
     let phase: FileBridgeInFlightPhase | undefined;
     for (;;) {
@@ -216,7 +216,7 @@ export function createFileBridgeTools(options: FileBridgeOptions): ClaudeAgentBr
         claimedAt = now();
       }
       const deadline =
-        claimedAt === undefined ? publishedAt + timeoutMs : claimedAt + claimedTimeoutMs;
+        claimedAt === undefined ? unclaimedDeadline : claimedAt + claimedTimeoutMs;
       if (now() >= deadline) {
         // Withdraw unclaimed work so a later host turn cannot execute it.
         // Claimed work stays in place because its outcome may be unknown.

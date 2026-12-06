@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+
+- The Claude Desktop helper CLIs reject invalid invocations before any file or stdin work: `cueline-claude-desktop-lane status` with extra arguments, `cueline-claude-desktop-mailbox claim` with extra values, and `respond` without a request id or with extra values now print a stable `CLAUDE_DESKTOP_*_USAGE` line to stderr, leave stdout empty and exit 2. Valid commands are unchanged.
+- The unclaimed-request deadline is computed once in the file bridge: the `expiresAt` the host sees now equals the deadline the daemon enforces even when writing the request is slow, so unclaimed work is withdrawn at the advertised time. Claimed-work budgets are unchanged.
+- `release:check` now requires the two Claude Desktop bins, their two compiled scripts and `skills/cueline-host/SKILL.md` in the package and reports `PACKAGE_FILE_MISSING` when one is absent.
+
+### Tests
+
+- Desktop CLI argument rejection (4 cases), the unclaimed-budget fixture with a slow request write, and the Desktop package files in the release check.
+
 ## 0.7.9 - 2026-11-12
 
 Maintenance release: 32 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.

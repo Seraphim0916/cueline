@@ -132,3 +132,35 @@ test("claim orders request ids numerically, not lexically", async () => {
   );
   assert.ok(remaining.length > 0);
 });
+
+test("publishing consumes the same unclaimed budget the host receives", async () => {
+  const root = await bridgeRoot();
+  const started = Date.parse("2026-10-03T00:00:00Z");
+  const time = clock(started);
+  const fs = createNodeFileBridgeFs();
+  const tools = createFileBridgeTools({
+    root,
+    fs: {
+      ...fs,
+      async writeAtomic(filePath, contents) {
+        await time.sleep(600);
+        await fs.writeAtomic(filePath, contents);
+      },
+    },
+    requestTimeoutMs: 1_000,
+    pollIntervalMs: 250,
+    now: time.now,
+    sleep: time.sleep,
+    newRequestId: () => "req-test-budget",
+  });
+
+  await assert.rejects(tools.activeTab(), (error: unknown) => {
+    const failure = error as { code: string; details: { claimed: boolean } };
+    assert.equal(failure.code, "HOST_BRIDGE_TIMEOUT");
+    assert.equal(failure.details.claimed, false);
+    return true;
+  });
+  const file = JSON.parse(await readFile(path.join(root, "expired", "req-test-budget.json"), "utf8"));
+  assert.equal(time.now(), Date.parse(file.expiresAt));
+  assert.equal(time.now() - started, 1_000);
+});

@@ -13,10 +13,15 @@ const REQUIRED_FILES = [
   "LICENSE",
   "README.md",
   "bin/cueline",
+  "bin/cueline-claude-desktop-lane",
+  "bin/cueline-claude-desktop-mailbox",
   "config/routing.default.json",
   "dist/src/api.d.ts",
   "dist/src/api.js",
+  "dist/scripts/claude-desktop-lane.js",
+  "dist/scripts/claude-desktop-mailbox.js",
   "skills/cueline/SKILL.md",
+  "skills/cueline-host/SKILL.md",
 ];
 const FORBIDDEN_PACKAGE_PATH = /(^|\/)(?:\.env(?:\..*)?|events\.jsonl|runtime\.json|snapshot\.json|cancel\.json|[^/]+\.(?:pem|key|p12))$/;
 

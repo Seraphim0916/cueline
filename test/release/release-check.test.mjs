@@ -10,10 +10,15 @@ const requiredFiles = [
   "LICENSE",
   "README.md",
   "bin/cueline",
+  "bin/cueline-claude-desktop-lane",
+  "bin/cueline-claude-desktop-mailbox",
   "config/routing.default.json",
   "dist/src/api.d.ts",
   "dist/src/api.js",
+  "dist/scripts/claude-desktop-lane.js",
+  "dist/scripts/claude-desktop-mailbox.js",
   "skills/cueline/SKILL.md",
+  "skills/cueline-host/SKILL.md",
 ];
 
 function candidate(overrides = {}) {
@@ -56,4 +61,22 @@ test("blocks missing required files and accidentally packaged state or keys", ()
 
 test("allow-dirty bypasses only the explicit worktree gate", () => {
   assert.deepEqual(evaluateReleaseCandidate(candidate({ gitStatus: " M package.json\n", allowDirty: true })), []);
+});
+
+test("requires every packaged Desktop entry point and host skill", () => {
+  const desktopFiles = [
+    "bin/cueline-claude-desktop-lane",
+    "bin/cueline-claude-desktop-mailbox",
+    "dist/scripts/claude-desktop-lane.js",
+    "dist/scripts/claude-desktop-mailbox.js",
+    "skills/cueline-host/SKILL.md",
+  ];
+  const complete = [...new Set([...requiredFiles, ...desktopFiles])];
+  assert.deepEqual(evaluateReleaseCandidate(candidate({ packFiles: complete })), []);
+  for (const missing of desktopFiles) {
+    assert.deepEqual(
+      evaluateReleaseCandidate(candidate({ packFiles: complete.filter((file) => file !== missing) })),
+      [{ code: "PACKAGE_FILE_MISSING", surface: "package", message: `required package file is missing: ${missing}` }],
+    );
+  }
 });
