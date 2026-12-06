@@ -1,20 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.9 - 2026-12-06
 
-### Fixed
-
-- The Claude Desktop helper CLIs reject invalid invocations before any file or stdin work: `cueline-claude-desktop-lane status` with extra arguments, `cueline-claude-desktop-mailbox claim` with extra values, and `respond` without a request id or with extra values now print a stable `CLAUDE_DESKTOP_*_USAGE` line to stderr, leave stdout empty and exit 2. Valid commands are unchanged.
-- The unclaimed-request deadline is computed once in the file bridge: the `expiresAt` the host sees now equals the deadline the daemon enforces even when writing the request is slow, so unclaimed work is withdrawn at the advertised time. Claimed-work budgets are unchanged.
-- `release:check` now requires the two Claude Desktop bins, their two compiled scripts and `skills/cueline-host/SKILL.md` in the package and reports `PACKAGE_FILE_MISSING` when one is absent.
-
-### Tests
-
-- Desktop CLI argument rejection (4 cases), the unclaimed-budget fixture with a slow request write, and the Desktop package files in the release check.
-
-## 0.7.9 - 2026-11-12
-
-Maintenance release: 32 fixes and 65 test commits from the C2 review rounds since 0.7.8. No new features, no JSON Schema changes.
+Maintenance release: 32 fixes and 65 test commits from the C2 review rounds since 0.7.8, plus 3 release-hardening fixes and tests. No new features, no JSON Schema changes.
 
 ### Fixed
 
@@ -27,6 +15,9 @@ Maintenance release: 32 fixes and 65 test commits from the C2 review rounds sinc
 - The Claude Desktop lane finds the zh-TW ChatGPT composer again: its accessible name is now `問問 ChatGPT`, which was missing from the composer name list, so the run stopped with `COMPOSER_MISSING` before anything was sent. Names are still matched exactly, so a search box or a second textbox that merely mentions ChatGPT is never taken as the composer.
 - Pro is read again on ChatGPT's reasoning-effort button, whose accessible name (`選取 ChatGPT 模型`) only says what it does: the step shown in its visible text is the label, and only a step of exactly `Pro` counts — `Pro Standard`, `Pro Extended`, `pro` or a step that happens to share a legacy model name are refused, and diagnostics show such a step with its `推理強度` heading so it cannot pass as Pro. A lower step (for example `中`) stops the turn with `PRO_MODEL_UNAVAILABLE` naming that step and asking the operator to drag the slider to the far right; CueLine never drags it. The legacy model pill and its automatic Pro selection are unchanged.
 - The zh-TW send button `傳送` is recognised by exact name, tried after the longer localized names. The Codex lane now asks for whole-name matches when it looks up the send button; its native lookup matches by substring otherwise, so `傳送` could have resolved to a button such as `已傳送訊息`.
+- The Claude Desktop helper CLIs reject invalid invocations before any file or stdin work: `cueline-claude-desktop-lane status` with extra arguments, `cueline-claude-desktop-mailbox claim` with extra values, and `respond` without a request id or with extra values now print a stable `CLAUDE_DESKTOP_*_USAGE` line to stderr, leave stdout empty and exit 2. Valid commands are unchanged.
+- The unclaimed-request deadline is computed once in the file bridge: the `expiresAt` the host sees now equals the deadline the daemon enforces even when writing the request is slow, so unclaimed work is withdrawn at the advertised time. Claimed-work budgets are unchanged.
+- `release:check` now requires the two Claude Desktop bins, their two compiled scripts and `skills/cueline-host/SKILL.md` in the package and reports `PACKAGE_FILE_MISSING` when one is absent.
 
 ### Known limitations
 
@@ -37,6 +28,7 @@ Maintenance release: 32 fixes and 65 test commits from the C2 review rounds sinc
 
 - 65 test commits lock the fixes above and cover the least-covered unit modules, lane retry and record-failure paths, bridge and host-mailbox races, skill-link install and uninstall failures, process liveness on Linux, and process-tree cleanup. `npm test` and `test:unit` now also run `test/unit/*.test.mjs`.
 - Lane runner retry limit: every invalid value is rejected for both start and resume before any callback, and the retry loop is bounded by the test itself so a runaway runner fails instead of hanging (C2-B447, R168). Regression tests for start failure and progress-record failure keeping the original error (C2-B448, B449).
+- Desktop CLI argument rejection (4 cases), the unclaimed-budget fixture with a slow request write, and the Desktop package files in the release check.
 
 ### Docs, CI and dependencies
 
